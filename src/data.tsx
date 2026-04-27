@@ -1,7 +1,7 @@
 import { 
-  Coffee, Gamepad2, Headphones, Flame, Book, Plane, Pizza, 
-  Film, Music, Heart, Star, Sparkles, Zap, Gift, Target,
-  Dumbbell, Brain, HeartHandshake, Sunrise, Moon, Cloud,
+  Coffee, Gamepad2, Headphones, Flame, Plane, Pizza, 
+  Film, Heart, Zap,
+  HeartHandshake, Moon,
   Sword, Shield, Crown, Wand2, Hexagon, Coins
 } from 'lucide-react';
 import React from 'react';
