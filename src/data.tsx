@@ -16,6 +16,7 @@ export interface Task {
   category: Category;
   xpReward: number;
   goldReward: number;
+  type?: 'good' | 'bad';
 }
 
 export interface ShopItem {

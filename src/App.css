@@ -627,6 +627,21 @@
   font-weight: 500;
 }
 
+/* Footer */
+.app-footer {
+  text-align: center;
+  padding: 2rem;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  margin-top: 2rem;
+  border-top: 1px solid var(--surface-border);
+  background: var(--bg-color);
+}
+
+.app-footer p {
+  margin: 0.25rem 0;
+}
+
 /* ------------------------
    MOBILE RESPONSIVENESS
 ------------------------ */
@@ -669,4 +684,72 @@
     width: 100%;
     justify-content: space-between;
   }
+}
+
+/* Modal / Tutorial */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+}
+
+.modal-content {
+  background: rgba(30, 31, 40, 0.95);
+  border: 1px solid var(--accent-primary);
+  border-radius: 16px;
+  padding: 2.5rem;
+  max-width: 500px;
+  width: 100%;
+  box-shadow: 0 0 40px rgba(69, 243, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  text-align: center;
+}
+
+.tutorial-icon {
+  width: 80px;
+  height: 80px;
+  background: rgba(69, 243, 255, 0.1);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  color: var(--accent-primary);
+}
+
+.tutorial-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.tutorial-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--surface-border);
+  transition: all 0.3s ease;
+}
+
+.tutorial-dot.active {
+  background: var(--accent-primary);
+  transform: scale(1.2);
+}
+
+.modal-btn-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1rem;
 }

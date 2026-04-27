@@ -56,12 +56,15 @@ function App() {
   const [inventory, setInventory] = useState<string[]>(savedState?.inventory ?? []);
   const [equippedGear, setEquippedGear] = useState<string | null>(savedState?.equippedGear ?? null);
   const [petHunger, setPetHunger] = useState<number>(savedState?.petHunger ?? 100);
+  const [hasSeenTutorial, setHasSeenTutorial] = useState<boolean>(savedState?.hasSeenTutorial ?? false);
+  const [tutorialStep, setTutorialStep] = useState(0);
 
   // Quests & UI
   const [lastLoginDate, setLastLoginDate] = useState(savedState?.lastLoginDate ?? today);
   const [tasks, setTasks] = useState<Task[]>(savedState?.tasks ?? generateDailyQuests());
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskCategory, setNewTaskCategory] = useState<Category>('strength');
+  const [newTaskType, setNewTaskType] = useState<'good' | 'bad'>('good');
   const [activeTab, setActiveTab] = useState<'quests' | 'shop' | 'gear' | 'skills'>('quests');
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isResetting, setIsResetting] = useState(false);
@@ -93,10 +96,23 @@ function App() {
   const damageMultiplier = 1 + (skills.heavyStriker * 0.15) + (equippedItem?.effect.type === 'damage_mult' ? equippedItem.effect.value : 0);
   const shopDiscount = 1 - (skills.bargain * 0.10);
 
-  // Daily quest generation
+  // Daily quest generation & Missed Quests Penalty
   useEffect(() => {
     if (lastLoginDate !== today) {
-      setTasks(generateDailyQuests());
+      setTasks(prevTasks => {
+        const missedQuests = prevTasks.filter(t => !t.completed && t.type !== 'bad').length;
+        if (missedQuests > 0) {
+          const damage = missedQuests * 15;
+          setHp(h => h - damage);
+          addNotification(`The Boss attacked while you rested! Lost ${damage} HP from ${missedQuests} missed quests.`, <Skull className="text-danger" />);
+        }
+
+        // Preserve bad habits, refresh good ones
+        const badHabits = prevTasks.filter(t => t.type === 'bad');
+        const resetBadHabits = badHabits.map(t => ({ ...t, completed: false }));
+        
+        return [...resetBadHabits, ...generateDailyQuests()];
+      });
       setLastLoginDate(today);
       addNotification("A new day! Fresh quests have arrived.", <Sparkles className="text-gradient" />);
     }
@@ -107,10 +123,10 @@ function App() {
     const stateToSave = {
       level, xp, maxXp, hp, maxHp, gold, stats, bossIndex, 
       boss: { ...boss, icon: null }, tasks, resetCount, lastLoginDate,
-      skillPoints, skills, inventory, equippedGear, petHunger
+      skillPoints, skills, inventory, equippedGear, petHunger, hasSeenTutorial
     };
     localStorage.setItem('life_rpg_save', JSON.stringify(stateToSave));
-  }, [level, xp, maxXp, hp, maxHp, gold, stats, bossIndex, boss, tasks, resetCount, lastLoginDate, skillPoints, skills, inventory, equippedGear, petHunger]);
+  }, [level, xp, maxXp, hp, maxHp, gold, stats, bossIndex, boss, tasks, resetCount, lastLoginDate, skillPoints, skills, inventory, equippedGear, petHunger, hasSeenTutorial]);
 
   // Level up logic
   useEffect(() => {
@@ -149,6 +165,16 @@ function App() {
     }
   }, [boss.hp, boss.name, boss.level, bossIndex, goldMultiplier, xpMultiplier]);
 
+  // Fainting Logic
+  useEffect(() => {
+    if (hp <= 0 && maxHp > 0) {
+      addNotification("You fainted! Lost 20% Gold and current XP.", <Skull className="text-danger" />);
+      setHp(maxHp);
+      setGold(g => Math.floor(g * 0.8));
+      setXp(0);
+    }
+  }, [hp, maxHp]);
+
   const addNotification = (message: string, icon: React.ReactNode) => {
     const id = Math.random().toString(36).substring(7);
     setNotifications(prev => [...prev, { id, message, icon }]);
@@ -163,8 +189,9 @@ function App() {
       title: newTaskTitle,
       completed: false,
       category: newTaskCategory,
-      xpReward: Math.floor(Math.random() * 30) + 10,
-      goldReward: Math.floor(Math.random() * 10) + 5
+      type: newTaskType,
+      xpReward: newTaskType === 'bad' ? 0 : Math.floor(Math.random() * 30) + 10,
+      goldReward: newTaskType === 'bad' ? 0 : Math.floor(Math.random() * 10) + 5
     }, ...prev]);
     setNewTaskTitle('');
   };
@@ -172,6 +199,15 @@ function App() {
   const toggleTask = (id: string) => {
     setTasks(prev => prev.map(task => {
       if (task.id === id) {
+        if (task.type === 'bad') {
+          if (!task.completed) {
+            const damage = 20;
+            setHp(h => h - damage);
+            addNotification(`Bad habit triggered! You took ${damage} damage.`, <Skull className="text-danger" />);
+          }
+          return { ...task, completed: !task.completed };
+        }
+
         if (!task.completed) {
           // Completing task
           const earnedXp = Math.floor(task.xpReward * xpMultiplier);
@@ -268,8 +304,65 @@ function App() {
     }
   };
 
+  const TUTORIAL_STEPS = [
+    { title: 'Welcome, Agent', desc: 'Welcome to Nexus Protocol. Your daily life is now an RPG. Complete real-world tasks to earn XP and Gold.', icon: <Sword size={40} /> },
+    { title: 'Defeat the Boss', desc: 'Every task you complete deals damage to the current Boss. Defeat them to earn massive rewards!', icon: <Skull size={40} /> },
+    { title: 'Feed Your Pet', desc: 'Don\'t let your virtual pet starve! A well-fed pet multiplies your XP and Gold gains by up to 50%.', icon: <Heart size={40} /> },
+    { title: 'Level Up & Skills', desc: 'Leveling up grants you Skill Points (SP). Spend them in the Skill Tree to unlock powerful perks.', icon: <Brain size={40} /> },
+    { title: 'Treat Yourself', desc: 'Spend your hard-earned Gold in the Shop on real-life rewards or permanent Virtual Gear. Good luck!', icon: <Coins size={40} /> }
+  ];
+
   return (
+    <>
     <div className="app-container">
+      
+      {/* Tutorial Modal */}
+      <AnimatePresence>
+        {!hasSeenTutorial && (
+          <motion.div 
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="modal-overlay"
+          >
+            <motion.div 
+              initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }}
+              className="modal-content"
+            >
+              <div className="tutorial-icon">
+                {TUTORIAL_STEPS[tutorialStep].icon}
+              </div>
+              <h2 className="text-gradient" style={{fontSize: '2rem'}}>{TUTORIAL_STEPS[tutorialStep].title}</h2>
+              <p style={{fontSize: '1.1rem', color: 'var(--text-secondary)', lineHeight: '1.5'}}>
+                {TUTORIAL_STEPS[tutorialStep].desc}
+              </p>
+              
+              <div className="tutorial-dots">
+                {TUTORIAL_STEPS.map((_, i) => (
+                  <div key={i} className={`tutorial-dot ${i === tutorialStep ? 'active' : ''}`} />
+                ))}
+              </div>
+
+              <div className="modal-btn-row">
+                {tutorialStep > 0 ? (
+                  <button className="btn-primary" style={{background: 'var(--surface-color)', border: '1px solid var(--surface-border)'}} onClick={() => setTutorialStep(s => s - 1)}>
+                    Back
+                  </button>
+                ) : <div />}
+                
+                {tutorialStep < TUTORIAL_STEPS.length - 1 ? (
+                  <button className="btn-primary" onClick={() => setTutorialStep(s => s + 1)}>
+                    Next
+                  </button>
+                ) : (
+                  <button className="btn-primary" onClick={() => setHasSeenTutorial(true)}>
+                    Start Playing
+                  </button>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Left Panel: Character Stats */}
       <motion.aside initial={{ opacity: 0, x: -50 }} animate={{ opacity: 1, x: 0 }} className="glass stats-panel">
         <div className="avatar-container">
@@ -371,11 +464,15 @@ function App() {
           {activeTab === 'quests' && (
             <motion.div key="quests" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
               <form onSubmit={addTask} className="add-task-form mb-6">
-                <input type="text" className="task-input" placeholder="New custom quest..." value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} />
+                <input type="text" className="task-input" placeholder="New custom quest or habit..." value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} />
                 <select className="category-select" value={newTaskCategory} onChange={(e) => setNewTaskCategory(e.target.value as Category)}>
                   <option value="strength">Strength</option>
                   <option value="intelligence">Intelligence</option>
                   <option value="charisma">Charisma</option>
+                </select>
+                <select className="category-select" value={newTaskType} onChange={(e) => setNewTaskType(e.target.value as 'good' | 'bad')}>
+                  <option value="good">Good Habit</option>
+                  <option value="bad">Bad Habit</option>
                 </select>
                 <button type="submit" className="btn-primary"><Plus size={20} /> Add</button>
               </form>
@@ -388,15 +485,21 @@ function App() {
                         <Check size={16} />
                       </div>
                       <div className="flex flex-col gap-1">
-                        <span className={`task-title ${task.completed ? 'completed' : ''}`}>{task.title}</span>
-                        <span className={`task-category-badge ${task.category}`}>{task.category}</span>
+                        <span className={`task-title ${task.completed ? 'completed' : ''}`} style={task.type === 'bad' ? { color: 'var(--accent-danger)' } : {}}>{task.title}</span>
+                        <span className={`task-category-badge ${task.category}`}>{task.category} {task.type === 'bad' && '(Penalty)'}</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-4">
-                      <div className="task-rewards">
-                        <span className="reward-xp"><Zap size={14} /> {Math.floor(task.xpReward * xpMultiplier)}</span>
-                        <span className="reward-gold"><Coins size={14} /> {Math.floor(task.goldReward * goldMultiplier)}</span>
-                      </div>
+                      {task.type === 'bad' ? (
+                        <div className="task-rewards" style={{ color: 'var(--accent-danger)' }}>
+                           <Skull size={14} /> -20 HP
+                        </div>
+                      ) : (
+                        <div className="task-rewards">
+                          <span className="reward-xp"><Zap size={14} /> {Math.floor(task.xpReward * xpMultiplier)}</span>
+                          <span className="reward-gold"><Coins size={14} /> {Math.floor(task.goldReward * goldMultiplier)}</span>
+                        </div>
+                      )}
                       <button className="delete-btn" onClick={() => deleteTask(task.id)}><Trash2 size={18} /></button>
                     </div>
                   </motion.div>
@@ -490,6 +593,12 @@ function App() {
         </AnimatePresence>
       </div>
     </div>
+
+    <footer className="app-footer">
+      <p>&copy; {new Date().getFullYear()} Nexus Protocol. All Rights Reserved.</p>
+      <p>Developed by Rishabh S</p>
+    </footer>
+    </>
   );
 }
 
