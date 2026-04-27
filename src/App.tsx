@@ -277,7 +277,7 @@ function App() {
             <Sword size={48} className="text-gradient" />
           </motion.div>
           <div className="level-badge">Level {level}</div>
-          <h2>Hero</h2>
+          <h2>Nexus Agent</h2>
         </div>
 
         <div className="stat-bar-container">
@@ -320,7 +320,7 @@ function App() {
       {/* Right Panel: Main Content */}
       <main className="main-content">
         <motion.header initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="header">
-          <h1 className="text-gradient">Daily Quests</h1>
+          <h1 className="text-gradient">Nexus Protocol</h1>
           <div className="flex gap-4">
             <div className="glass currency-display sp-display" title="Skill Points">
               <Brain size={24} /> <span>{skillPoints} SP</span>
